@@ -324,7 +324,13 @@ module frontend
 
   // assert on branch, deassert when resolved
   logic speculative_q, speculative_d;
-  assign speculative_d = (speculative_q && !resolved_branch_i.valid || |is_branch || |is_return || |is_jalr) && !flush_i;
+  // only control flow that entered the instruction queue makes later fetches speculative
+  logic [CVA6Cfg.INSTR_PER_FETCH-1:0] cf_pushed;
+  for (genvar i = 0; i < CVA6Cfg.INSTR_PER_FETCH; i++) begin : gen_cf_pushed
+    assign cf_pushed[i] = ~replay | (addr[i] < replay_addr);
+  end
+  assign speculative_d = (speculative_q && !resolved_branch_i.valid
+                          || |((is_branch | is_return | is_jalr) & cf_pushed)) && !flush_i;
   assign icache_dreq_o.spec = speculative_d;
 
   assign bht_update.valid = resolved_branch_i.valid
